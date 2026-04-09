@@ -10,8 +10,8 @@ export default function Navbar() {
     <nav className="navbar">
       <div className="navbar-inner">
         <Link href="/" className="navbar-brand">
-          <div className="navbar-logo">💰</div>
-          <span className="navbar-title">TabunganKu</span>
+          <div className="navbar-logo">🌸</div>
+          <span className="navbar-title">Nabungbyfanny</span>
         </Link>
         <ul className="navbar-nav">
           <li>

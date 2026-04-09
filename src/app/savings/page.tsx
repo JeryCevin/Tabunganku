@@ -161,10 +161,10 @@ export default function SavingsPage() {
               <thead>
                 <tr>
                   <th>Nama Anggota</th>
+                  <th>Tanggal</th>
                   <th>Periode</th>
                   <th>Jumlah</th>
-                  <th>Catatan</th>
-                  <th>Input</th>
+                  <th>Metode</th>
                   <th style={{ width: 50 }}></th>
                 </tr>
               </thead>
@@ -176,16 +176,16 @@ export default function SavingsPage() {
                         {s.members?.name || '—'}
                       </Link>
                     </td>
+                    <td style={{ fontSize: 13, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                      {new Date(s.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </td>
                     <td>
                       <span className="badge-month">{MONTHS[s.month - 1]}</span> {s.year}
                     </td>
-                    <td style={{ color: 'var(--accent-green-light)', fontWeight: 700 }}>
+                    <td style={{ color: 'var(--accent-green)', fontWeight: 700 }}>
                       {formatRupiah(Number(s.amount))}
                     </td>
                     <td style={{ color: 'var(--text-muted)', fontSize: 13 }}>{s.note || '-'}</td>
-                    <td style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-                      {new Date(s.created_at).toLocaleDateString('id-ID')}
-                    </td>
                     <td>
                       <button
                         className="btn btn-danger btn-sm"

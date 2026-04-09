@@ -3,8 +3,8 @@ import './globals.css'
 import Navbar from '@/components/Navbar'
 
 export const metadata: Metadata = {
-  title: 'Web Tabungan — Pembukuan Simpan Bersama',
-  description: 'Aplikasi pencatatan tabungan bulanan per anggota. Pantau siapa sudah setor dan total tabungan secara real-time.',
+  title: 'Nabungbyfanny — Pencatatan Tabungan Bersama',
+  description: 'Aplikasi pencatatan tabungan bulanan per anggota oleh Fanny. Pantau siapa sudah setor dan total tabungan secara real-time.',
 }
 
 export default function RootLayout({

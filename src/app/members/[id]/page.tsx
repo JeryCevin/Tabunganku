@@ -13,6 +13,41 @@ function formatRupiah(num: number) {
   }).format(num)
 }
 
+function formatTanggal(dateStr: string) {
+  return new Date(dateStr).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
+function todayDate() {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+const AMOUNT_OPTIONS = [
+  { label: 'Rp 25.000', value: '25000' },
+  { label: 'Rp 50.000', value: '50000' },
+  { label: 'Rp 100.000', value: '100000' },
+  { label: 'Rp 150.000', value: '150000' },
+  { label: 'Rp 200.000', value: '200000' },
+  { label: 'Rp 250.000', value: '250000' },
+  { label: 'Rp 300.000', value: '300000' },
+  { label: 'Rp 500.000', value: '500000' },
+  { label: 'Rp 750.000', value: '750000' },
+  { label: 'Rp 1.000.000', value: '1000000' },
+]
+
+const NOTE_OPTIONS = [
+  'Via Transfer BCA',
+  'Via Transfer DANA',
+  'Cash',
+]
+
 export default function MemberDetailPage() {
   const params = useParams()
   const memberId = params.id as string
@@ -29,9 +64,11 @@ export default function MemberDetailPage() {
 
   const [form, setForm] = useState({
     amount: '',
+    amountCustom: '',
     month: String(now.getMonth() + 1),
     year: String(currentYear),
     note: '',
+    date: todayDate(),
   })
 
   useEffect(() => {
@@ -48,9 +85,24 @@ export default function MemberDetailPage() {
     setLoading(false)
   }
 
+  function resetForm() {
+    const n = new Date()
+    setForm({
+      amount: '',
+      amountCustom: '',
+      month: String(n.getMonth() + 1),
+      year: String(n.getFullYear()),
+      note: '',
+      date: todayDate(),
+    })
+    setError('')
+  }
+
   async function handleAddSaving(e: React.FormEvent) {
     e.preventDefault()
-    if (!form.amount || Number(form.amount) <= 0) {
+
+    const finalAmount = form.amount === 'custom' ? form.amountCustom : form.amount
+    if (!finalAmount || Number(finalAmount) <= 0) {
       setError('Jumlah tabungan harus lebih dari 0')
       return
     }
@@ -69,7 +121,7 @@ export default function MemberDetailPage() {
 
     const { error: err } = await supabase.from('savings').insert([{
       member_id: memberId,
-      amount: Number(form.amount),
+      amount: Number(finalAmount),
       month: Number(form.month),
       year: Number(form.year),
       note: form.note || null,
@@ -79,7 +131,7 @@ export default function MemberDetailPage() {
       setError(err.message)
     } else {
       setShowModal(false)
-      setForm({ amount: '', month: String(now.getMonth() + 1), year: String(currentYear), note: '' })
+      resetForm()
       fetchData()
     }
     setSaving(false)
@@ -126,13 +178,13 @@ export default function MemberDetailPage() {
         }}>
           {member.name.charAt(0).toUpperCase()}
         </div>
-        <div style={{ flex: 1 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
           <h1 className="page-title" style={{ marginBottom: 4 }}>{member.name}</h1>
           <p className="page-subtitle">
             Bergabung sejak {new Date(member.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
           </p>
         </div>
-        <div style={{ textAlign: 'right' }}>
+        <div>
           <div className="total-amount">{formatRupiah(totalAmount)}</div>
           <div className="stat-label" style={{ marginTop: 4 }}>Total Tabungan</div>
         </div>
@@ -186,8 +238,8 @@ export default function MemberDetailPage() {
               <table>
                 <thead>
                   <tr>
+                    <th>Tanggal</th>
                     <th>Bulan</th>
-                    <th>Tahun</th>
                     <th>Jumlah</th>
                     <th>Catatan</th>
                     <th></th>
@@ -196,8 +248,10 @@ export default function MemberDetailPage() {
                 <tbody>
                   {savings.map((s) => (
                     <tr key={s.id}>
-                      <td><strong>{MONTHS[s.month - 1]}</strong></td>
-                      <td>{s.year}</td>
+                      <td style={{ whiteSpace: 'nowrap', fontSize: 13, color: 'var(--text-muted)' }}>
+                        {formatTanggal(s.created_at)}
+                      </td>
+                      <td><strong>{MONTHS[s.month - 1]}</strong> {s.year}</td>
                       <td style={{ color: 'var(--accent-green)', fontWeight: 600 }}>
                         {formatRupiah(s.amount)}
                       </td>
@@ -222,7 +276,7 @@ export default function MemberDetailPage() {
 
       {/* Add Saving Modal */}
       {showModal && (
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
+        <div className="modal-overlay" onClick={() => { setShowModal(false); resetForm() }}>
           <div className="modal animate-slideup" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title">Tambah Setoran</div>
@@ -230,6 +284,20 @@ export default function MemberDetailPage() {
             </div>
             <form onSubmit={handleAddSaving}>
               {error && <div className="alert alert-error">⚠️ {error}</div>}
+
+              {/* Tanggal (auto hari ini) */}
+              <div className="form-group">
+                <label className="form-label">Tanggal Setor</label>
+                <input
+                  className="form-input"
+                  type="date"
+                  value={form.date}
+                  onChange={(e) => setForm({ ...form, date: e.target.value })}
+                />
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                  📅 Otomatis hari ini – bisa diubah jika perlu
+                </p>
+              </div>
 
               <div className="form-row">
                 <div className="form-group">
@@ -252,41 +320,65 @@ export default function MemberDetailPage() {
                     value={form.year}
                     onChange={(e) => setForm({ ...form, year: e.target.value })}
                     min="2020"
-                    max="2030"
+                    max="2035"
                   />
                 </div>
               </div>
 
+              {/* Jumlah — combobox + manual */}
               <div className="form-group">
-                <label className="form-label">Jumlah (Rp)</label>
-                <div className="currency-input-wrapper">
-                  <span className="currency-prefix">Rp</span>
-                  <input
-                    id="input-saving-amount"
-                    className="form-input"
-                    type="number"
-                    placeholder="50000"
-                    value={form.amount}
-                    onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                    min="1"
-                    required
-                  />
-                </div>
+                <label className="form-label">Jumlah Tabungan</label>
+                <select
+                  className="form-select"
+                  value={form.amount}
+                  onChange={(e) => setForm({ ...form, amount: e.target.value, amountCustom: '' })}
+                  style={{ marginBottom: 8 }}
+                >
+                  <option value="">— Pilih Jumlah —</option>
+                  {AMOUNT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                  <option value="custom">✏️ Input manual...</option>
+                </select>
+                {form.amount === 'custom' && (
+                  <div className="currency-input-wrapper">
+                    <span className="currency-prefix">Rp</span>
+                    <input
+                      id="input-saving-amount-custom"
+                      className="form-input"
+                      type="number"
+                      placeholder="Masukkan jumlah..."
+                      value={form.amountCustom}
+                      onChange={(e) => setForm({ ...form, amountCustom: e.target.value })}
+                      min="1"
+                      autoFocus
+                    />
+                  </div>
+                )}
+                {form.amount && form.amount !== 'custom' && (
+                  <p style={{ fontSize: 13, color: 'var(--accent-green)', fontWeight: 600, marginTop: 4 }}>
+                    💰 {formatRupiah(Number(form.amount))}
+                  </p>
+                )}
               </div>
 
+              {/* Catatan — combobox */}
               <div className="form-group">
-                <label className="form-label">Catatan (opsional)</label>
-                <input
-                  className="form-input"
-                  type="text"
-                  placeholder="Contoh: Via transfer BCA"
+                <label className="form-label">Metode Pembayaran</label>
+                <select
+                  className="form-select"
                   value={form.note}
                   onChange={(e) => setForm({ ...form, note: e.target.value })}
-                />
+                >
+                  <option value="">— Pilih Metode —</option>
+                  {NOTE_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="form-actions">
-                <button type="button" className="btn btn-secondary" onClick={() => { setShowModal(false); setError('') }}>
+                <button type="button" className="btn btn-secondary" onClick={() => { setShowModal(false); resetForm() }}>
                   Batal
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={saving}>
