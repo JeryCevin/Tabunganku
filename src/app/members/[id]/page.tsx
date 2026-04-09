@@ -3,7 +3,16 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import { supabase, MONTHS, type Member, type Saving } from '@/lib/supabase'
+import {
+  supabase,
+  MONTHS,
+  SAVING_PERIOD_MONTHS,
+  getCurrentPeriod,
+  getYearForMonth,
+  getPeriodLabel,
+  type Member,
+  type Saving,
+} from '@/lib/supabase'
 
 function formatRupiah(num: number) {
   return new Intl.NumberFormat('id-ID', {
@@ -42,11 +51,15 @@ const AMOUNT_OPTIONS = [
   { label: 'Rp 1.000.000', value: '1000000' },
 ]
 
-const NOTE_OPTIONS = [
-  'Via Transfer BCA',
-  'Via Transfer DANA',
-  'Cash',
-]
+const NOTE_OPTIONS = ['Via Transfer BCA', 'Via Transfer DANA', 'Cash']
+
+const period = getCurrentPeriod()
+
+// Default form month: bulan ini jika dalam periode, else Mei
+function getDefaultMonth() {
+  const m = new Date().getMonth() + 1
+  return SAVING_PERIOD_MONTHS.includes(m) ? m : 5
+}
 
 export default function MemberDetailPage() {
   const params = useParams()
@@ -59,17 +72,18 @@ export default function MemberDetailPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  const now = new Date()
-  const currentYear = now.getFullYear()
+  const defaultMonth = getDefaultMonth()
 
   const [form, setForm] = useState({
     amount: '',
     amountCustom: '',
-    month: String(now.getMonth() + 1),
-    year: String(currentYear),
+    month: String(defaultMonth),
     note: '',
     date: todayDate(),
   })
+
+  // Tahun otomatis berdasarkan bulan yang dipilih
+  const formYear = getYearForMonth(Number(form.month), period)
 
   useEffect(() => {
     fetchData()
@@ -78,7 +92,11 @@ export default function MemberDetailPage() {
   async function fetchData() {
     const [{ data: m }, { data: s }] = await Promise.all([
       supabase.from('members').select('*').eq('id', memberId).single(),
-      supabase.from('savings').select('*').eq('member_id', memberId).order('year', { ascending: false }).order('month', { ascending: false }),
+      supabase.from('savings')
+        .select('*')
+        .eq('member_id', memberId)
+        .order('year', { ascending: false })
+        .order('month', { ascending: false }),
     ])
     setMember(m)
     setSavings(s || [])
@@ -86,15 +104,8 @@ export default function MemberDetailPage() {
   }
 
   function resetForm() {
-    const n = new Date()
-    setForm({
-      amount: '',
-      amountCustom: '',
-      month: String(n.getMonth() + 1),
-      year: String(n.getFullYear()),
-      note: '',
-      date: todayDate(),
-    })
+    const m = getDefaultMonth()
+    setForm({ amount: '', amountCustom: '', month: String(m), note: '', date: todayDate() })
     setError('')
   }
 
@@ -107,12 +118,13 @@ export default function MemberDetailPage() {
       return
     }
 
-    // Check duplicate month/year
-    const duplicate = savings.find(
-      (s) => s.month === Number(form.month) && s.year === Number(form.year)
-    )
+    const monthNum = Number(form.month)
+    const yearNum = formYear
+
+    // Cek duplikasi
+    const duplicate = savings.find(s => s.month === monthNum && s.year === yearNum)
     if (duplicate) {
-      setError(`Sudah ada setoran untuk ${MONTHS[Number(form.month) - 1]} ${form.year}`)
+      setError(`Sudah ada setoran untuk ${MONTHS[monthNum - 1]} ${yearNum}`)
       return
     }
 
@@ -122,8 +134,8 @@ export default function MemberDetailPage() {
     const { error: err } = await supabase.from('savings').insert([{
       member_id: memberId,
       amount: Number(finalAmount),
-      month: Number(form.month),
-      year: Number(form.year),
+      month: monthNum,
+      year: yearNum,
       note: form.note || null,
     }])
 
@@ -144,9 +156,13 @@ export default function MemberDetailPage() {
 
   const totalAmount = savings.reduce((sum, s) => sum + Number(s.amount), 0)
 
-  // Build month status for current year
-  const currentYearSavings = savings.filter((s) => s.year === currentYear)
-  const paidMonths = new Set(currentYearSavings.map((s) => s.month))
+  // Hitung status setiap bulan periode
+  const isPaidInPeriod = (month: number) => {
+    const year = getYearForMonth(month, period)
+    return savings.some(s => s.month === month && s.year === year)
+  }
+
+  const paidCount = SAVING_PERIOD_MONTHS.filter(m => isPaidInPeriod(m)).length
 
   if (loading) {
     return <div className="loading-spinner"><div className="spinner"></div></div>
@@ -191,24 +207,31 @@ export default function MemberDetailPage() {
       </div>
 
       <div className="dashboard-grid" style={{ alignItems: 'start' }}>
-        {/* Month Grid */}
+        {/* Month Grid — Siklus Mei–Februari */}
         <div className="card">
           <div className="card-header">
-            <span className="card-title">Status {currentYear}</span>
-            <span className="badge badge-blue">{paidMonths.size}/12</span>
+            <span className="card-title">Status Periode</span>
+            <span className="badge badge-blue">{paidCount}/10</span>
           </div>
+          <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
+            📅 {getPeriodLabel(period)}
+          </p>
           <div className="month-grid">
-            {MONTHS.map((m, i) => {
-              const monthNum = i + 1
-              const paid = paidMonths.has(monthNum)
-              const isCurrentMonth = monthNum === now.getMonth() + 1
+            {SAVING_PERIOD_MONTHS.map((monthNum) => {
+              const paid = isPaidInPeriod(monthNum)
+              const yearLabel = getYearForMonth(monthNum, period)
+              const now = new Date()
+              const isCurrentMonth =
+                monthNum === now.getMonth() + 1 &&
+                yearLabel === (monthNum >= 5 ? period.startYear : period.endYear)
               return (
                 <div
-                  key={m}
+                  key={monthNum}
                   className={`month-pill ${paid ? 'paid' : isCurrentMonth ? 'unpaid' : ''}`}
-                  title={paid ? `${m}: Sudah setor` : `${m}: Belum setor`}
+                  title={`${MONTHS[monthNum - 1]} ${yearLabel}: ${paid ? 'Sudah setor' : 'Belum setor'}`}
                 >
-                  <div style={{ fontWeight: 600, fontSize: 12 }}>{m.slice(0, 3)}</div>
+                  <div style={{ fontWeight: 600, fontSize: 12 }}>{MONTHS[monthNum - 1].slice(0, 3)}</div>
+                  <div style={{ fontSize: 10, opacity: 0.7 }}>{yearLabel}</div>
                   <div style={{ fontSize: 11 }}>{paid ? '✓' : isCurrentMonth ? '!' : '-'}</div>
                 </div>
               )
@@ -216,7 +239,7 @@ export default function MemberDetailPage() {
           </div>
         </div>
 
-        {/* Savings Table */}
+        {/* Savings History Table */}
         <div className="card">
           <div className="card-header">
             <span className="card-title">Riwayat Setoran</span>
@@ -239,9 +262,9 @@ export default function MemberDetailPage() {
                 <thead>
                   <tr>
                     <th>Tanggal</th>
-                    <th>Bulan</th>
+                    <th>Periode</th>
                     <th>Jumlah</th>
-                    <th>Catatan</th>
+                    <th>Metode</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -251,7 +274,10 @@ export default function MemberDetailPage() {
                       <td style={{ whiteSpace: 'nowrap', fontSize: 13, color: 'var(--text-muted)' }}>
                         {formatTanggal(s.created_at)}
                       </td>
-                      <td><strong>{MONTHS[s.month - 1]}</strong> {s.year}</td>
+                      <td>
+                        <strong>{MONTHS[s.month - 1]}</strong>
+                        <span style={{ fontSize: 12, color: 'var(--text-muted)', marginLeft: 4 }}>{s.year}</span>
+                      </td>
                       <td style={{ color: 'var(--accent-green)', fontWeight: 600 }}>
                         {formatRupiah(s.amount)}
                       </td>
@@ -285,7 +311,7 @@ export default function MemberDetailPage() {
             <form onSubmit={handleAddSaving}>
               {error && <div className="alert alert-error">⚠️ {error}</div>}
 
-              {/* Tanggal (auto hari ini) */}
+              {/* Tanggal otomatis hari ini */}
               <div className="form-group">
                 <label className="form-label">Tanggal Setor</label>
                 <input
@@ -299,30 +325,26 @@ export default function MemberDetailPage() {
                 </p>
               </div>
 
-              <div className="form-row">
-                <div className="form-group">
-                  <label className="form-label">Bulan</label>
-                  <select
-                    className="form-select"
-                    value={form.month}
-                    onChange={(e) => setForm({ ...form, month: e.target.value })}
-                  >
-                    {MONTHS.map((m, i) => (
-                      <option key={m} value={i + 1}>{m}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Tahun</label>
-                  <input
-                    className="form-input"
-                    type="number"
-                    value={form.year}
-                    onChange={(e) => setForm({ ...form, year: e.target.value })}
-                    min="2020"
-                    max="2035"
-                  />
-                </div>
+              {/* Bulan — hanya bulan dalam siklus */}
+              <div className="form-group">
+                <label className="form-label">Bulan Setoran</label>
+                <select
+                  className="form-select"
+                  value={form.month}
+                  onChange={(e) => setForm({ ...form, month: e.target.value })}
+                >
+                  {SAVING_PERIOD_MONTHS.map((m) => {
+                    const y = getYearForMonth(m, period)
+                    return (
+                      <option key={m} value={m}>
+                        {MONTHS[m - 1]} {y}
+                      </option>
+                    )
+                  })}
+                </select>
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                  🗓️ Tahun otomatis: <strong>{formYear}</strong> · Periode {getPeriodLabel(period)}
+                </p>
               </div>
 
               {/* Jumlah — combobox + manual */}
@@ -344,7 +366,6 @@ export default function MemberDetailPage() {
                   <div className="currency-input-wrapper">
                     <span className="currency-prefix">Rp</span>
                     <input
-                      id="input-saving-amount-custom"
                       className="form-input"
                       type="number"
                       placeholder="Masukkan jumlah..."
@@ -362,7 +383,7 @@ export default function MemberDetailPage() {
                 )}
               </div>
 
-              {/* Catatan — combobox */}
+              {/* Metode Pembayaran */}
               <div className="form-group">
                 <label className="form-label">Metode Pembayaran</label>
                 <select

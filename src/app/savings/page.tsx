@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
-import { supabase, MONTHS, type Member, type Saving } from '@/lib/supabase'
+import { supabase, MONTHS, SAVING_PERIOD_MONTHS, getCurrentPeriod, getYearForMonth, getPeriodLabel, type Member, type Saving } from '@/lib/supabase'
 
 // Helper format mata uang (di luar komponen agar tidak di-recreate)
 function formatRupiah(num: number) {
@@ -93,7 +93,9 @@ export default function SavingsPage() {
       <div className="section-header">
         <div>
           <h1 className="page-title">Semua Setoran</h1>
-          <p className="page-subtitle">{filtered.length} data ditemukan</p>
+          <p className="page-subtitle">
+            {filtered.length} data · Periode <strong>{getPeriodLabel(getCurrentPeriod())}</strong>
+          </p>
         </div>
         <Link href="/savings/new" className="btn btn-primary">
           ➕ Catat Setoran

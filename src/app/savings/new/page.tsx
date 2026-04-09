@@ -3,7 +3,15 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { supabase, MONTHS, type Member } from '@/lib/supabase'
+import {
+  supabase,
+  MONTHS,
+  SAVING_PERIOD_MONTHS,
+  getCurrentPeriod,
+  getYearForMonth,
+  getPeriodLabel,
+  type Member,
+} from '@/lib/supabase'
 
 function formatRupiah(num: number) {
   return new Intl.NumberFormat('id-ID', {
@@ -34,11 +42,14 @@ const AMOUNT_OPTIONS = [
   { label: 'Rp 1.000.000', value: '1000000' },
 ]
 
-const NOTE_OPTIONS = [
-  'Via Transfer BCA',
-  'Via Transfer DANA',
-  'Cash',
-]
+const NOTE_OPTIONS = ['Via Transfer BCA', 'Via Transfer DANA', 'Cash']
+
+const period = getCurrentPeriod()
+
+function getDefaultMonth() {
+  const m = new Date().getMonth() + 1
+  return SAVING_PERIOD_MONTHS.includes(m) ? m : 5
+}
 
 export default function NewSavingPage() {
   const router = useRouter()
@@ -48,17 +59,19 @@ export default function NewSavingPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
 
-  const now = new Date()
+  const defaultMonth = getDefaultMonth()
 
   const [form, setForm] = useState({
     member_id: '',
     amount: '',
     amountCustom: '',
-    month: String(now.getMonth() + 1),
-    year: String(now.getFullYear()),
+    month: String(defaultMonth),
     note: '',
     date: todayDate(),
   })
+
+  // Tahun otomatis berdasarkan bulan
+  const formYear = getYearForMonth(Number(form.month), period)
 
   useEffect(() => {
     supabase.from('members').select('*').order('created_at').then(({ data }) => {
@@ -85,18 +98,21 @@ export default function NewSavingPage() {
       return
     }
 
-    // Check duplicate
+    const monthNum = Number(form.month)
+    const yearNum = formYear
+
+    // Cek duplikasi
     const { data: existing } = await supabase
       .from('savings')
       .select('id')
       .eq('member_id', form.member_id)
-      .eq('month', Number(form.month))
-      .eq('year', Number(form.year))
+      .eq('month', monthNum)
+      .eq('year', yearNum)
       .single()
 
     if (existing) {
       const member = members.find((m) => m.id === form.member_id)
-      setError(`${member?.name} sudah setor untuk ${MONTHS[Number(form.month) - 1]} ${form.year}`)
+      setError(`${member?.name} sudah setor untuk ${MONTHS[monthNum - 1]} ${yearNum}`)
       return
     }
 
@@ -104,8 +120,8 @@ export default function NewSavingPage() {
     const { error: err } = await supabase.from('savings').insert([{
       member_id: form.member_id,
       amount: Number(finalAmount),
-      month: Number(form.month),
-      year: Number(form.year),
+      month: monthNum,
+      year: yearNum,
       note: form.note || null,
     }])
 
@@ -128,8 +144,10 @@ export default function NewSavingPage() {
 
       <div className="card">
         <div className="modal-header" style={{ marginBottom: 24 }}>
-          <div className="modal-title" style={{ fontSize: 22 }}>💵 Catat Setoran Baru</div>
-          <div className="modal-subtitle">Input data tabungan bulanan anggota</div>
+          <div className="modal-title" style={{ fontSize: 22 }}>🌸 Catat Setoran Baru</div>
+          <div className="modal-subtitle">
+            Periode aktif: <strong>{getPeriodLabel(period)}</strong>
+          </div>
         </div>
 
         {success ? (
@@ -178,33 +196,27 @@ export default function NewSavingPage() {
                   </p>
                 </div>
 
-                {/* Bulan & Tahun */}
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Bulan</label>
-                    <select
-                      id="select-month"
-                      className="form-select"
-                      value={form.month}
-                      onChange={(e) => setForm({ ...form, month: e.target.value })}
-                    >
-                      {MONTHS.map((m, i) => (
-                        <option key={m} value={i + 1}>{m}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Tahun</label>
-                    <input
-                      id="input-year"
-                      className="form-input"
-                      type="number"
-                      value={form.year}
-                      onChange={(e) => setForm({ ...form, year: e.target.value })}
-                      min="2020"
-                      max="2035"
-                    />
-                  </div>
+                {/* Bulan — hanya bulan dalam siklus */}
+                <div className="form-group">
+                  <label className="form-label">Bulan Setoran</label>
+                  <select
+                    id="select-month"
+                    className="form-select"
+                    value={form.month}
+                    onChange={(e) => setForm({ ...form, month: e.target.value })}
+                  >
+                    {SAVING_PERIOD_MONTHS.map((m) => {
+                      const y = getYearForMonth(m, period)
+                      return (
+                        <option key={m} value={m}>
+                          {MONTHS[m - 1]} {y}
+                        </option>
+                      )
+                    })}
+                  </select>
+                  <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                    🗓️ Tahun otomatis: <strong>{formYear}</strong>
+                  </p>
                 </div>
 
                 {/* Jumlah — combobox + manual */}
@@ -245,7 +257,7 @@ export default function NewSavingPage() {
                   )}
                 </div>
 
-                {/* Catatan / Metode — combobox */}
+                {/* Metode Pembayaran */}
                 <div className="form-group">
                   <label className="form-label">Metode Pembayaran</label>
                   <select
