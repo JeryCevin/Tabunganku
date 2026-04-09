@@ -117,7 +117,7 @@ export default function MemberDetailPage() {
       <Link href="/members" className="back-link">← Kembali ke Anggota</Link>
 
       {/* Member Hero */}
-      <div className="hero-gradient" style={{ display: 'flex', alignItems: 'center', gap: 24, marginBottom: 28 }}>
+      <div className="hero-gradient" style={{ display: 'flex', alignItems: 'center', gap: 24, marginBottom: 28, flexWrap: 'wrap' }}>
         <div style={{
           width: 72, height: 72, borderRadius: '50%',
           background: 'var(--gradient-brand)',
@@ -138,7 +138,7 @@ export default function MemberDetailPage() {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: 24, alignItems: 'start' }}>
+      <div className="dashboard-grid" style={{ alignItems: 'start' }}>
         {/* Month Grid */}
         <div className="card">
           <div className="card-header">
@@ -198,7 +198,7 @@ export default function MemberDetailPage() {
                     <tr key={s.id}>
                       <td><strong>{MONTHS[s.month - 1]}</strong></td>
                       <td>{s.year}</td>
-                      <td style={{ color: 'var(--accent-green-light)', fontWeight: 600 }}>
+                      <td style={{ color: 'var(--accent-green)', fontWeight: 600 }}>
                         {formatRupiah(s.amount)}
                       </td>
                       <td style={{ color: 'var(--text-muted)', fontSize: 13 }}>{s.note || '—'}</td>

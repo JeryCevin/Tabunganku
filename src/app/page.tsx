@@ -60,7 +60,7 @@ export default function DashboardPage() {
       {/* Hero */}
       <div className="hero-gradient">
         <div className="page-header" style={{ marginBottom: 0 }}>
-          <p style={{ fontSize: 13, color: 'var(--accent-blue-light)', fontWeight: 600, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+          <p style={{ fontSize: 13, color: 'var(--accent-green)', fontWeight: 600, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
             {MONTHS[currentMonth - 1]} {currentYear}
           </p>
           <h1 className="page-title" style={{ fontSize: 32 }}>Dashboard Tabungan</h1>
@@ -82,17 +82,17 @@ export default function DashboardPage() {
         </div>
         <div className="stat-card">
           <div className="stat-icon green">✅</div>
-          <div className="stat-value" style={{ color: 'var(--accent-green-light)' }}>{paidCount}</div>
+          <div className="stat-value" style={{ color: 'var(--accent-green)' }}>{paidCount}</div>
           <div className="stat-label">Sudah Setor Bulan Ini</div>
         </div>
         <div className="stat-card">
           <div className="stat-icon amber">⏳</div>
-          <div className="stat-value" style={{ color: '#fbbf24' }}>{unpaidCount}</div>
+          <div className="stat-value" style={{ color: 'var(--accent-amber)' }}>{unpaidCount}</div>
           <div className="stat-label">Belum Setor Bulan Ini</div>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
+      <div className="dashboard-grid">
         {/* Status Bulan Ini */}
         <div className="card section-gap">
           <div className="card-header">
@@ -130,7 +130,7 @@ export default function DashboardPage() {
                             <span className="badge badge-red">✗ Belum</span>
                           )}
                         </td>
-                        <td style={{ color: paid ? 'var(--accent-green-light)' : 'var(--text-muted)' }}>
+                        <td style={{ color: paid ? 'var(--accent-green)' : 'var(--text-muted)' }}>
                           {paid ? formatRupiah(paid.amount) : '—'}
                         </td>
                       </tr>
@@ -143,7 +143,7 @@ export default function DashboardPage() {
           <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border-color)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
               <span style={{ color: 'var(--text-muted)' }}>Total terkumpul bulan ini</span>
-              <span style={{ color: 'var(--accent-green-light)', fontWeight: 700 }}>{formatRupiah(thisMonthTotal)}</span>
+              <span style={{ color: 'var(--accent-green)', fontWeight: 700 }}>{formatRupiah(thisMonthTotal)}</span>
             </div>
             <div className="progress-bar" style={{ marginTop: 10 }}>
               <div className="progress-fill" style={{ width: totalMembers > 0 ? `${(paidCount / totalMembers) * 100}%` : '0%' }}></div>
@@ -183,7 +183,7 @@ export default function DashboardPage() {
                           <td style={{ fontSize: 13, color: 'var(--text-muted)' }}>
                             {MONTHS[s.month - 1]} {s.year}
                           </td>
-                          <td style={{ color: 'var(--accent-green-light)', fontWeight: 600 }}>
+                          <td style={{ color: 'var(--accent-green)', fontWeight: 600 }}>
                             {formatRupiah(s.amount)}
                           </td>
                         </tr>
